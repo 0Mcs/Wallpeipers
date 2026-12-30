@@ -1,46 +1,85 @@
 #!/usr/bin/env python3
-"""Wallpeipers — interfaz TUI minimalista (Python stdlib + chafa)."""
-import os, re, select, shutil, subprocess, sys, termios, tty
+"""Wallpeipers — interfaz TUI monocromática (Python stdlib + chafa)."""
+import os, re, select, shutil, signal, subprocess, sys, termios, time, tty
 from pathlib import Path
 
 HOME = Path.home()
-CFG = Path(os.environ.get("WALLP_CONFIG_DIR", HOME / ".config/Wallpeipers"))
-BIN = os.environ.get("WALLPEIPERS_BIN") or shutil.which("wallpeipers") or str(Path(__file__).resolve().parent / "wallpeipers")
+CFG = Path(os.environ.get("WALLPEIPERS_CONFIG_DIR", HOME / ".config/Wallpeipers"))
+CONF = CFG / "collections.conf"
+HIDDEN = CFG / "hidden"
 
-# Tokyo Night (misma paleta que Monochrome TUI)
-A, S, OK, W, T, SUB, BD = "#7AA2F7", "#BB9AF7", "#9ECE6A", "#E0AF68", "#C0CAF5", "#9AA5CE", "#3B4261"
-R, B, D = "\x1b[0m", "\x1b[1m", "\x1b[2m"
+# Paleta monocromática
+BRIGHT = "#FFFFFF"
+TEXT = "#E0E0E0"
+MUTED = "#9C9C9C"
+DIM = "#6E6E6E"
+LINE = "#3A3A3A"
+R, B, DIMATTR = "\x1b[0m", "\x1b[1m", "\x1b[2m"
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+SPACE = " "
+
 
 def fg(h):
     return f"\x1b[38;2;{int(h[1:3],16)};{int(h[3:5],16)};{int(h[5:7],16)}m"
 
+
 def vlen(s):
     return len(ANSI.sub("", s))
 
+
 def cut(s, n):
     """Recorta a n columnas visibles conservando ANSI."""
+    if n <= 0:
+        return ""
     out, vis, i = [], 0, 0
     while i < len(s) and vis < n:
         m = ANSI.match(s, i)
         if m:
-            out.append(m.group()); i = m.end(); continue
-        out.append(s[i]); vis += 1; i += 1
+            out.append(m.group())
+            i = m.end()
+            continue
+        out.append(s[i])
+        vis += 1
+        i += 1
     return "".join(out) + R
+
 
 def ljust(s, w):
     v = vlen(s)
-    return s if v >= w else s + " " * (w - v)
+    return s if v >= w else s + SPACE * (w - v)
+
 
 def term_size():
     ts = shutil.get_terminal_size((100, 32))
     return ts.columns, ts.lines
 
+
+def cap(name):
+    return name[:1].upper() + name[1:] if name else name
+
+
+def dirs():
+    raw = os.environ.get("WALLPEIPERS_DIRS") or os.environ.get("WALLP_DIRS", "")
+    if raw.strip():
+        return [Path(d) for d in raw.split()]
+    return [HOME / "Pictures" / "Wallpeipers"]
+
+
+def ensure_config():
+    CFG.mkdir(parents=True, exist_ok=True)
+    if not CONF.exists():
+        CONF.write_text(
+            "# nombre=patrones (glob dentro de ~/Pictures/Wallpeipers)\n"
+            "todo=*16x9-1920x1080.png wallhaven-*.png\n"
+            "anime=monika-dragon* subaru-bench* miku-classroom* robot-girl*\n"
+            "irl=forest-waterfall* wallhaven-*\n"
+        )
+
+
 def read_cols():
     cols = []
-    conf = CFG / "collections.conf"
-    if conf.exists():
-        for line in conf.read_text().splitlines():
+    if CONF.exists():
+        for line in CONF.read_text().splitlines():
             line = line.strip()
             if not line or line.startswith("#") or "=" not in line:
                 continue
@@ -48,23 +87,44 @@ def read_cols():
             cols.append((name.strip(), pats.split()))
     return cols
 
-def dirs():
-    raw = os.environ.get("WALLP_DIRS", "")
-    if raw.strip():
-        return [Path(d) for d in raw.split()]
-    return [HOME / "Pictures" / "Wallp"]
+
+def hidden_names(col):
+    p = HIDDEN / col
+    if p.exists():
+        return set(x.strip() for x in p.read_text().splitlines() if x.strip())
+    return set()
+
+
+def write_hidden(col, names):
+    HIDDEN.mkdir(parents=True, exist_ok=True)
+    p = HIDDEN / col
+    if names:
+        p.write_text("\n".join(sorted(names)) + "\n")
+    elif p.exists():
+        p.unlink()
+
 
 def list_col(name):
+    hidden = hidden_names(name)
     out = set()
     for n, pats in read_cols():
         if n != name:
             continue
-        for p in pats:
+        for pat in pats:
             for d in dirs():
-                for f in d.glob(p):
-                    if f.is_file():
+                for f in d.glob(pat):
+                    if f.is_file() and f.name not in hidden:
                         out.add(str(f))
     return sorted(out)
+
+
+def all_files():
+    out = []
+    for d in dirs():
+        if d.is_dir():
+            out.extend(str(f) for f in sorted(d.iterdir()) if f.is_file())
+    return out
+
 
 def active_col():
     names = [n for n, _ in read_cols()]
@@ -74,9 +134,16 @@ def active_col():
         return c
     return names[0] if names else "todo"
 
+
+def set_active_col(name):
+    CFG.mkdir(parents=True, exist_ok=True)
+    (CFG / "active").write_text(name + "\n")
+
+
 def read_current():
     p = CFG / "current"
     return p.read_text().strip() if p.exists() else ""
+
 
 def pretty(path):
     b = Path(path).name
@@ -85,22 +152,66 @@ def pretty(path):
             b = b[: -len(suf)]
             break
     s = re.sub(r"[-_]+", " ", b).strip()
-    return (s[:1].upper() + s[1:].lower()) if s else "Sin nombre"
+    return (s[:1].upper() + s[1:]) if s else "Sin nombre"
 
-def run(args):
-    subprocess.run([BIN, *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+def set_wall(path):
+    if not Path(path).is_file():
+        return False
+    try:
+        r = subprocess.run(["feh", "--bg-fill", path],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=10)
+    except Exception:
+        return False
+    if r.returncode != 0:
+        return False
+    CFG.mkdir(parents=True, exist_ok=True)
+    (CFG / "current").write_text(path + "\n")
+    return True
+
+
+def step(col, direction):
+    files = list_col(col)
+    if not files:
+        return None
+    cur = read_current()
+    idx = files.index(cur) if cur in files else -1
+    n = len(files)
+    if direction == "prev":
+        target = files[((idx - 1) % n) if idx >= 0 else 0]
+    else:
+        target = files[((idx + 1) % n) if idx >= 0 else 0]
+    return target if set_wall(target) else None
+
+
+def open_folder(path):
+    folder = str(Path(path).parent) if path and Path(path).exists() else str(dirs()[0])
+    opener = shutil.which("xdg-open") or shutil.which("thunar")
+    if not opener:
+        return False
+    try:
+        subprocess.Popen([opener, folder], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+        return True
+    except Exception:
+        return False
+
 
 _preview_cache = {}
 
+
 def preview(path, w, h):
-    if not path or w < 8 or h < 3:
+    if not path or w < 8 or h < 2:
         return []
     key = (path, w, h)
     if key in _preview_cache:
         return _preview_cache[key]
     try:
         r = subprocess.run(
-            ["chafa", "--probe=off", "--polite=on", "--align=left,top", "--colors", "full", f"--size={w}x{h}", path],
+            ["chafa", "--probe=off", "--polite=on", "--align=left,top",
+             "--colors", "full", f"--size={w}x{h}", path],
             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=8,
         )
         lines = (r.stdout or "").replace("\x1b[?25l", "").splitlines()
@@ -109,133 +220,192 @@ def preview(path, w, h):
     _preview_cache[key] = lines
     return lines
 
+
+def layout(cols, rows):
+    side = 2 if cols >= 50 else 1
+    width = max(20, min(96, cols - side * 2))
+    show_preview = cols >= 62
+    if show_preview:
+        left_w = min(40, max(24, int(width * 0.42)))
+        gap = 3
+        right_w = width - left_w - gap
+    else:
+        left_w, gap, right_w = width, 0, 0
+    body_h = max(3, min(16, rows - 6))
+    ph = min(max(2, int(right_w * 9 / 32)), max(0, body_h - 2)) if show_preview else 0
+    total = body_h + 3
+    top = max(0, (rows - total) // 2)
+    pad = SPACE * max(0, (cols - width) // 2)
+    return dict(cols=cols, rows=rows, width=width, left_w=left_w, gap=gap,
+                right_w=right_w, show_preview=show_preview, body_h=body_h,
+                ph=ph, top=top, pad=pad)
+
+
+def frame_main(state, col):
+    cols, rows = term_size()
+    L = layout(cols, rows)
+    width, left_w, gap, right_w = L["width"], L["left_w"], L["gap"], L["right_w"]
+    body_h, ph, pad = L["body_h"], L["ph"], L["pad"]
+    items = items_for(col)
+    cur_idx = max(0, min(state["cur"], len(items) - 1))
+    state["cur"] = cur_idx
+    cur_path = read_current()
+    n_files = sum(1 for it in items if it["kind"] == "file")
+    top = state["top"]
+    top = max(0, min(top, max(0, len(items) - body_h)))
+    if cur_idx < top:
+        top = cur_idx
+    elif cur_idx >= top + body_h:
+        top = cur_idx - body_h + 1
+    state["top"] = top
+
+    # Columna izquierda (altura fija = body_h)
+    left = []
+    for i in range(top, min(len(items), top + body_h)):
+        it = items[i]
+        sel = i == cur_idx
+        is_cur = it["kind"] == "file" and it["path"] == cur_path
+        if sel:
+            mark = fg(BRIGHT) + B + "▌ " + R
+            style = fg(BRIGHT) + B
+        elif is_cur:
+            mark = fg(TEXT) + "● " + R
+            style = fg(TEXT)
+        else:
+            mark = "  "
+            style = fg(MUTED)
+        left.append(mark + style + cut(it["label"], max(1, left_w - 2)) + R)
+    left += [""] * (body_h - len(left))
+
+    # Columna derecha (altura fija = body_h; nunca cambia de tamaño)
+    sel = items[cur_idx]
+    right = []
+    if L["show_preview"]:
+        src = sel["path"] if sel["kind"] == "file" else cur_path
+        plines = preview(src, right_w, ph) if ph else []
+        for ln in plines[:ph]:
+            right.append(cut(ln, right_w))
+        right += [""] * (ph - len(right))
+    if sel["kind"] == "file":
+        info = [fg(BRIGHT) + B + cut(sel["label"], max(1, right_w - 2)) + R]
+        if sel["path"] == cur_path:
+            info.append(" " + fg(TEXT) + "● Actual" + R)
+        else:
+            info.append("")
+        if L["show_preview"]:
+            info.append(fg(DIM) + cut(" " + Path(sel["path"]).name, max(1, right_w - 1)) + R)
+    else:
+        info = [fg(MUTED) + cut("Colección", max(1, right_w - 2)) + R,
+                fg(TEXT) + cut("  " + cap(col), max(1, right_w - 2)) + R,
+                fg(MUTED) + cut("Fondos", max(1, right_w - 2)) + R,
+                fg(TEXT) + cut("  " + str(n_files), max(1, right_w - 2)) + R]
+    right += info
+    right = right[:body_h]
+    right += [""] * (body_h - len(right))
+
+    # Cabecera
+    hleft = fg(BRIGHT) + B + "Wallpeipers" + R + fg(DIM) + "  ·  " + R + fg(TEXT) + cap(col) + R
+    hright = fg(MUTED) + f"{n_files} fondos" + R
+    hw_l = vlen("Wallpeipers") + 5 + len(cap(col))
+    hw_r = len(f"{n_files} fondos")
+    if L["show_preview"] or width >= hw_l + hw_r + 2:
+        spacer = SPACE * max(1, width - hw_l - hw_r)
+        header = hleft + spacer + hright
+    else:
+        header = hleft
+
+    lines = [pad + cut(header, width), pad + fg(LINE) + "─" * width + R]
+    for l, r in zip(left, right):
+        if L["show_preview"]:
+            lines.append(pad + ljust(l, left_w) + SPACE * gap + r)
+        else:
+            lines.append(pad + l)
+    status = state.get("status", "")
+    lines.append(pad + fg(DIM) + cut(status, width) + R)
+    return [""] * L["top"] + lines
+
+
+def frame_cols(state):
+    cols, rows = term_size()
+    names = [n for n, _ in read_cols()]
+    active = active_col()
+    width = max(24, min(48, cols - 4))
+    ccur = max(0, min(state["ccur"], max(0, len(names) - 1)))
+    state["ccur"] = ccur
+    lines = [fg(BRIGHT) + B + "Colecciones" + R, ""]
+    for i, name in enumerate(names):
+        sel = i == ccur
+        is_act = name == active
+        if sel:
+            mark = fg(BRIGHT) + B + "▌ " + R
+            style = fg(BRIGHT) + B
+        elif is_act:
+            mark = fg(TEXT) + "● " + R
+            style = fg(TEXT)
+        else:
+            mark = "  "
+            style = fg(MUTED)
+        n = len(list_col(name))
+        row = mark + style + cut(cap(name), max(1, width - 12)) + R
+        row = ljust(row, width - 9) + fg(MUTED) + f"{n} fondos" + R
+        lines.append(row)
+    full = [fg(LINE) + "─" * width + R] + lines
+    total = len(full)
+    top = max(0, (rows - total) // 2)
+    pad = SPACE * max(0, (cols - width) // 2)
+    return [""] * top + [pad + cut(l, width) for l in full]
+
+
+def frame_help():
+    cols, rows = term_size()
+    sections = [
+        ("Navegación", [("↑ / ↓", "Mover selección"), ("Enter", "Abrir o aplicar"),
+                        ("k", "Mostrar o cerrar controles"), ("q / Esc", "Salir")]),
+        ("Fondo", [("t", "Siguiente fondo"), ("y", "Fondo anterior")]),
+        ("Colección", [("o", "Cambiar de colección"), ("d", "Quitar de la colección"),
+                       ("u", "Deshacer último quitado"), ("f", "Abrir carpeta")]),
+    ]
+    gw, kw = 11, 10
+    maxd = max(len(d) for _, its in sections for _, d in its)
+    width = min(cols - 2, gw + kw + maxd)
+    body = [fg(BRIGHT) + B + "Controles" + R, ""]
+    for name, its in sections:
+        for i, (key, desc) in enumerate(its):
+            g = (fg(MUTED) + B + name.ljust(gw) + R) if i == 0 else SPACE * gw
+            body.append(g + fg(BRIGHT) + B + key.ljust(kw) + R + fg(TEXT) + desc + R)
+        body.append("")
+    total = len(body)
+    top = max(0, (rows - total) // 2)
+    pad = SPACE * max(0, (cols - width) // 2)
+    return [""] * top + [pad + cut(l, width) for l in body]
+
+
 def draw(lines):
     cols, rows = term_size()
-    buf = ["\x1b[H\x1b[2J"]
-    for i, line in enumerate(lines[:rows]):
-        buf.append(f"\x1b[{i+1};1H{cut(line, cols-1)}\x1b[K")
+    buf = ["\x1b[H"]
+    for i in range(rows):
+        line = lines[i] if i < len(lines) else ""
+        buf.append(f"\x1b[{i+1};1H{cut(line, cols)}\x1b[0m\x1b[K")
     sys.stdout.write("".join(buf))
     sys.stdout.flush()
 
+
 def items_for(col):
     items = [
-        {"kind": "next", "label": "Siguiente"},
-        {"kind": "prev", "label": "Anterior"},
-        {"kind": "col", "label": f"Colección: {col.capitalize()} ›"},
+        {"kind": "next", "label": "Siguiente fondo"},
+        {"kind": "prev", "label": "Fondo anterior"},
+        {"kind": "col", "label": f"Colección: {cap(col)} ›"},
     ]
     for f in list_col(col):
         items.append({"kind": "file", "path": f, "label": pretty(f)})
     return items
 
-def main_lines(col, cur, top_offset=None):
-    cols, rows = term_size()
-    items = items_for(col)
-    cur_path = read_current()
-    n_files = sum(1 for it in items if it["kind"] == "file")
-    width = min(96, max(40, cols - 6))
-    left_w = min(38, max(24, int(width * 0.4)))
-    gap = 4
-    right_w = width - left_w - gap
-    ph = max(5, min(15, int(right_w * 9 / 32))) if right_w >= 24 else 0
-    max_vis = max(6, rows - 10)
-    # ventana de scroll sobre items (incluye acciones)
-    if top_offset is None:
-        top_offset = 0
-    if cur < top_offset:
-        top_offset = cur
-    if cur >= top_offset + max_vis:
-        top_offset = cur - max_vis + 1
-    left = []
-    for i in range(top_offset, min(len(items), top_offset + max_vis)):
-        it = items[i]
-        sel = i == cur
-        is_cur = it["kind"] == "file" and it["path"] == cur_path
-        mark = fg(A) + B + "▌ " + R if sel else (fg(OK) + "● " + R if is_cur else "  ")
-        if sel:
-            style = B + fg(T)
-        elif is_cur:
-            style = fg(A)
-        else:
-            style = fg(SUB)
-        left.append(mark + style + cut(it["label"], left_w - 2) + R)
-        if it["kind"] == "col":
-            left.append("")
-    right = []
-    sel = items[cur]
-    if sel["kind"] == "file":
-        if ph and right_w >= 24:
-            right = preview(sel["path"], right_w, ph)
-        right = list(right) + [""] * max(0, ph - len(right))
-        right.append("")
-        right.append(" " + B + fg(T) + cut(sel["label"], right_w - 2) + R)
-        if sel["path"] == cur_path:
-            right.append(" " + fg(OK) + "● Actual" + R)
-        else:
-            right.append("")
-    else:
-        block = [
-            ("Colección", col.capitalize()), ("Fondos", str(n_files)),
-            ("Actual", pretty(cur_path) if cur_path else "—"),
-        ]
-        for lab, val in block:
-            right.append(fg(SUB) + lab + R)
-            right.append("  " + fg(T) + cut(val, right_w - 2) + R)
-            right.append("")
-    body_h = max(len(left), len(right))
-    left += [""] * (body_h - len(left))
-    right += [""] * (body_h - len(right))
-    header = fg(A) + B + "Wallpeipers" + R + fg(BD) + "  ·  " + R + fg(S) + B + col.capitalize() + R
-    pad = " " * max(2, (cols - width) // 2)
-    right_txt = fg(SUB) + f"{n_files} fondos" + R
-    hpad = max(0, width - vlen(fg(A) + "Wallpeipers" + fg(BD) + "  ·  " + fg(S) + col.capitalize()) - vlen(f"{n_files} fondos"))
-    lines = [pad + header + " " * hpad + right_txt, pad + fg(BD) + "─" * width + R]
-    for l, r in zip(left, right):
-        lines.append(pad + ljust(l, left_w) + " " * gap + cut(r, right_w) if vlen(r) else pad + l)
-    content_h = len(lines)
-    top = max(1, (rows - content_h) // 2)
-    return [""] * top + lines + [""] * max(0, rows - top - content_h), top_offset
 
-def cols_lines(ccur, col_names):
-    cols, rows = term_size()
-    w = 40
-    pad = " " * max(2, (cols - w) // 2)
-    active = active_col()
-    lines = [fg(A) + B + "Colecciones" + R, ""]
-    for i, name in enumerate(col_names):
-        sel = i == ccur
-        is_act = name == active
-        mark = fg(A) + B + "▌ " + R if sel else (fg(OK) + "● " + R if is_act else "  ")
-        style = B + fg(T) if sel else (fg(A) if is_act else fg(SUB))
-        try:
-            n = len(list_col(name))
-        except Exception:
-            n = 0
-        lines.append(mark + style + name.capitalize().ljust(14) + R + fg(SUB) + f"{n} fondos" + R)
-    top = max(1, (rows - len(lines)) // 2)
-    return [""] * top + [pad + l for l in lines]
-
-def help_lines():
-    cols, rows = term_size()
-    sections = [
-        ("Navegación", [("↑ / ↓", "Mover selección")]),
-        ("Fondo", [("Enter", "Aplicar fondo"), ("t", "Siguiente fondo"),
-                   ("y", "Fondo anterior"), ("o", "Cambiar colección")]),
-        ("Vista", [("k", "Mostrar / cerrar controles"), ("q / Esc", "Salir")]),
-    ]
-    gw, kw = 11, 10
-    maxd = max(len(d) for _, its in sections for _, d in its)
-    width = gw + kw + maxd
-    pad = " " * max(2, (cols - width) // 2)
-    body = [fg(A) + B + "Controles" + R, ""]
-    for name, its in sections:
-        for i, (key, desc) in enumerate(its):
-            g = (fg(S) + B + name.ljust(gw) + R) if i == 0 else " " * gw
-            body.append(g + fg(A) + B + key.ljust(kw) + R + fg(T) + desc + R)
-    top = max(1, (rows - len(body)) // 2)
-    return [""] * top + [pad + l for l in body]
-
-def read_key(fd):
-    r, _, _ = select.select([fd], [], [], None)
+def read_key(fd, timeout=0.15):
+    try:
+        r, _, _ = select.select([fd], [], [], timeout)
+    except InterruptedError:
+        return None
     if not r:
         return None
     b = os.read(fd, 1)
@@ -257,88 +427,179 @@ def read_key(fd):
             return "up"
         if seq in (b"[B", b"OB"):
             return "down"
+        if seq in (b"[5~",):
+            return "pgup"
+        if seq in (b"[6~",):
+            return "pgdn"
         return "esc"
     if b in (b"\r", b"\n"):
         return "enter"
+    if b == b"\x03":
+        return "q"
     try:
         return b.decode("utf-8", "ignore")
     except Exception:
         return ""
 
-def main():
-    if not shutil.which("chafa"):
-        pass  # sin chafa: sin vista previa, el resto funciona
+
+def run_tui():
+    ensure_config()
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
     out = sys.stdout
-    out.write("\x1b[?1049h\x1b[?7l\x1b[?25l")
+    state = {"screen": "main", "cur": 0, "ccur": 0, "top": 0,
+             "status": "", "status_until": 0.0, "last_removed": None}
+    resize = {"flag": False}
+
+    def on_winch(signum, frame):
+        resize["flag"] = True
+
+    signal.signal(signal.SIGWINCH, on_winch)
+    out.write("\x1b[?1049h\x1b[?7l\x1b[?25l\x1b[2J\x1b[H")
     out.flush()
-    screen = "main"
-    cur, ccur, top = 0, 0, 0
+    last_size = term_size()
+
+    def say(msg):
+        state["status"] = msg
+        state["status_until"] = time.time() + 2.5
+
+    def redraw():
+        if state["screen"] == "help":
+            draw(frame_help())
+        elif state["screen"] == "cols":
+            draw(frame_cols(state))
+        else:
+            draw(frame_main(state, active_col()))
+
     try:
         tty.setraw(fd)
+        redraw()
         while True:
-            col = active_col()
-            col_names = [n for n, _ in read_cols()]
-            if screen == "help":
-                draw(help_lines())
-            elif screen == "cols":
-                draw(cols_lines(ccur, col_names))
-            else:
-                items = items_for(col)
-                if cur >= len(items):
-                    cur = len(items) - 1
-                if cur < 0:
-                    cur = 0
-                lines, top = main_lines(col, cur, top)
-                draw(lines)
             key = read_key(fd)
+            now = time.time()
+            size = term_size()
+            if size != last_size:
+                last_size = size
+                redraw()
+            if state["status"] and now >= state["status_until"]:
+                state["status"] = ""
+                redraw()
+            if key is None:
+                continue
+            screen = state["screen"]
             if screen == "help":
                 if key in ("k", "esc", "enter", "q"):
-                    screen = "main"
+                    state["screen"] = "main"
+                redraw()
                 continue
             if screen == "cols":
-                if key == "up" and col_names:
-                    ccur = (ccur - 1) % len(col_names)
-                elif key == "down" and col_names:
-                    ccur = (ccur + 1) % len(col_names)
-                elif key == "enter" and col_names:
-                    run(["use", col_names[ccur]])
-                    screen = "main"; cur = 0; top = 0
+                names = [n for n, _ in read_cols()]
+                if key == "up" and names:
+                    state["ccur"] = (state["ccur"] - 1) % len(names)
+                elif key == "down" and names:
+                    state["ccur"] = (state["ccur"] + 1) % len(names)
+                elif key == "enter" and names:
+                    set_active_col(names[state["ccur"]])
+                    state["screen"] = "main"
+                    state["cur"], state["top"] = 0, 0
                 elif key in ("esc", "q", "o"):
-                    screen = "main"
+                    state["screen"] = "main"
+                redraw()
                 continue
+
+            col = active_col()
             items = items_for(col)
+            n = len(items)
             if key == "up":
-                cur = (cur - 1) % len(items)
+                state["cur"] = (state["cur"] - 1) % n
             elif key == "down":
-                cur = (cur + 1) % len(items)
+                state["cur"] = (state["cur"] + 1) % n
             elif key == "k":
-                screen = "help"
+                state["screen"] = "help"
             elif key == "o":
-                screen = "cols"
-                ccur = col_names.index(col) if col in col_names else 0
+                names = [n for n, _ in read_cols()]
+                state["screen"] = "cols"
+                state["ccur"] = names.index(col) if col in names else 0
             elif key == "t":
-                run(["toggle", col]); break
+                target = step(col, "next")
+                say(f"Fondo: {pretty(target)}" if target else "No se pudo aplicar el fondo")
+                state["cur"] = 0
             elif key == "y":
-                run(["prev", col]); break
-            elif key == "enter":
-                it = items[cur]
-                if it["kind"] == "next":
-                    run(["toggle", col]); break
-                if it["kind"] == "prev":
-                    run(["prev", col]); break
-                if it["kind"] == "col":
-                    screen = "cols"
-                    ccur = col_names.index(col) if col in col_names else 0
+                target = step(col, "prev")
+                say(f"Fondo: {pretty(target)}" if target else "No se pudo aplicar el fondo")
+                state["cur"] = 0
+            elif key == "f":
+                sel = items[state["cur"]]
+                src = sel.get("path") or read_current()
+                say("Carpeta abierta" if open_folder(src) else "No se pudo abrir la carpeta")
+            elif key in ("d", "u"):
+                if key == "d":
+                    sel = items[state["cur"]]
+                    if sel["kind"] == "file":
+                        name = Path(sel["path"]).name
+                        hs = hidden_names(col)
+                        hs.add(name)
+                        write_hidden(col, hs)
+                        state["last_removed"] = (col, name)
+                        say("Quitado de la colección")
                 else:
-                    run(["set", it["path"]]); break
+                    lr = state.get("last_removed")
+                    if lr and lr[0] == col:
+                        hs = hidden_names(col)
+                        hs.discard(lr[1])
+                        write_hidden(col, hs)
+                        state["last_removed"] = None
+                        say("Restaurado en la colección")
+            elif key == "enter":
+                sel = items[state["cur"]]
+                if sel["kind"] == "next":
+                    target = step(col, "next")
+                    say(f"Fondo: {pretty(target)}" if target else "No se pudo aplicar el fondo")
+                elif sel["kind"] == "prev":
+                    target = step(col, "prev")
+                    say(f"Fondo: {pretty(target)}" if target else "No se pudo aplicar el fondo")
+                elif sel["kind"] == "col":
+                    names = [n for n, _ in read_cols()]
+                    state["screen"] = "cols"
+                    state["ccur"] = names.index(col) if col in names else 0
+                else:
+                    if set_wall(sel["path"]):
+                        say(f"Fondo: {sel['label']}")
+                    else:
+                        say("No se pudo aplicar el fondo")
             elif key in ("q", "esc"):
                 break
+            redraw()
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
         out.write("\x1b[?25h\x1b[?7h\x1b[?1049l")
         out.flush()
 
+
+def cli(args):
+    ensure_config()
+    if not args or args[0] in ("menu", "tui", "ui"):
+        run_tui()
+        return 0
+    cmd = args[0]
+    if cmd in ("toggle", "next", "prev"):
+        target = step(active_col() if len(args) < 2 else args[1],
+                      "prev" if cmd == "prev" else "next")
+        if not target:
+            print("No se pudo aplicar el fondo", file=sys.stderr)
+            return 1
+        return 0
+    if cmd == "set" and len(args) > 1:
+        f = Path(args[1])
+        if not f.is_file():
+            f = dirs()[0] / args[1]
+        if set_wall(str(f)):
+            return 0
+        print(f"No existe: {args[1]}", file=sys.stderr)
+        return 1
+    run_tui()
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(cli(sys.argv[1:]))
