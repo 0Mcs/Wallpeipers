@@ -9,15 +9,31 @@ git clone https://github.com/0Mcs/wallp.git ~/.local/share/wallp
 ~/.local/share/wallp/install.sh
 ```
 
-Requisitos: `feh` (paquete de Arch/CachyOS: `sudo pacman -S feh`).
+Requisitos: `feh`; para el menú TUI: `fzf` y `chafa` (ya usados por GopherTube). Nada de daemons ni dependencias pesadas.
 
-Atajo recomendado en `~/.config/i3/config`:
+Atajos recomendados en `~/.config/i3/config`:
 
 ```
 bindsym $mod+Shift+w exec --no-startup-id ~/.local/bin/wallp toggle
+bindsym $mod+Shift+b exec --no-startup-id alacritty --title wallp -e ~/.local/bin/wallp menu
+for_window [title="^wallp$"] floating enable, resize set 1100 680, move position center
 ```
 
 ## Uso
+
+### Menú TUI (`wallp menu`)
+
+Ventana flotante centrada con `fzf` + vista previa de la imagen con `chafa` (TrueColor). Muestra colección activa, fondo actual y lista con ✓ en el que está puesto. Teclas:
+
+- `Enter`: aplicar el fondo seleccionado / ejecutar Siguiente, Anterior o Colección
+- `Ctrl-T`: siguiente en la colección activa
+- `Ctrl-Y`: anterior
+- `Ctrl-O`: cambiar colección activa (vuelve al menú)
+- `Esc`: salir
+
+Solo usa `fzf` y `chafa` ya instalados; el script no agrega dependencias ni procesos en reposo.
+
+### CLI
 
 ```bash
 wallp toggle            # siguiente fondo de la colección activa (default: todo)
