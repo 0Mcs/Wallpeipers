@@ -3,9 +3,9 @@
 ## Estado actual
 
 - **Wallpeipers** (antes `wallp`): gestor minimalista de fondos para X11/i3 sobre `feh`; repo público **https://github.com/0Mcs/Wallpeipers** (cuenta `0Mcs`). 0 daemons, 0 RAM en reposo; todo se maneja desde la interfaz TUI.
-- Archivos: `wallpeipers` (lanzador bash de 156 B que ejecuta `wallpeipers-tui`), `wallpeipers-tui` (Python stdlib + chafa, ~19,5 KB), `install.sh`, `README.md` (compacto, sentence case, sin comandos). Instalado en `~/.local/bin/` (symlinks viejos `wallp`/`wallpaper-toggle` eliminados).
+- Archivos (raíz plana, 4 + Context.md): `wallpeipers` (único ejecutable Python stdlib + chafa, ~19,3 KB; antes separado en lanzador + `wallpeipers-tui`), `install.sh`, `README.md`, `Context.md`. Instalado solo `~/.local/bin/wallpeipers` (symlinks viejos y `wallpeipers-tui` eliminados).
 - Config/estado: `~/.config/Wallpeipers/` (12 KB): `collections.conf`, `active`, `current`, `hidden/<coleccion>` (fondos quitados de una colección; `u` deshace).
-- Fondos en `~/Imágenes/Wallpeipers/` (`~/Pictures/Wallpeipers`, renombrada desde `Wallp`): 18 archivos, 76 MB, incluidos los 1920x1080 procesados y originales Konachan.
+- Fondos en `~/Imágenes/Wallpeipers/` (`~/Pictures/Wallpeipers`): 6 fondos útiles en la raíz (5 procesados 1920x1080 + `wallhaven-6l5olw.png`) y 12 originales/sueltos movidos a `originales/`; 76 MB. Carpeta vacía `~/Documentos/Wallp` eliminada.
 - TUI (`wallpeipers` sin args o `menu`/`tui`, ventana alacritty flotante 1100x680 título `Wallpeipers`): paleta monocromática (#FFFFFF/#E0E0E0/#9C9C9C/#6E6E6E/#3A3A3A), pantalla alternativa transparente, layout responsive que recalcula cada 150 ms (SIGWINCH) y se redibuja solo al cambiar tamaño; panel centrado con altura fija (`body_h`) para que la vista previa nunca desplace el menú; preview chafa en columna derecha (se oculta si <62 columnas). Teclas: ↑/↓, Enter aplicar/abrir, t siguiente, y anterior, o colecciones, d quitar de colección, u deshacer, f abrir carpeta (xdg-open/thunar), k controles, q/Esc salir. Aplicar fondo (`t`/`y`/Enter) NO cierra la TUI. Controles ocultos hasta `k` (pantalla centrada, formato grupo/tecla/descripción sentence case).
 - Comandos internos ocultos para i3: `wallpeipers toggle|prev|set` (Python los atiende sin abrir TUI). README ya no documenta comandos.
 - Atajos i3 (`~/.config/i3/config`): `$mod+Shift+w` toggle, `$mod+Shift+b` abre TUI, sticky `$mod+Shift+t`. Autostart feh con ruta `~/Pictures/Wallpeipers/monika-dragon-16x9-1920x1080.png`. `i3 -C` OK, reload hecho.
@@ -37,3 +37,7 @@
 ## [2026-12-30] Entrada #213
 - Pedido: TUI responsive y centrada al redimensionar, paleta monocromática, layout estático (la preview no debe mover el menú), opciones de quitar fondos de colecciones/abrir carpeta, quitar comandos CLI (todo por interfaz), medir peso/velocidad vs feh y revisar que todo diga `Wallpeipers`.
 - Hecho: `wallpeipers-tui` reescrita con layout de altura fija y recentrado al detectar resize; paleta gris; `d` quita de la colección (lista `hidden/<col>`), `u` deshace, `f` abre carpeta; aplicar fondo ya no cierra la TUI; `wallpeipers` quedó como lanzador mínimo; carpeta de fondos renombrada a `~/Imágenes/Wallpeipers`; i3 autostart actualizado y symlinks viejos borrados; medido 22 KB total, 99,7 ms vs 87 ms de feh, TUI 16,6 MB RSS y 88 ms primer frame; README sin comandos; probado en pty y con capturas a 820x470, 1098x678 y 1250x760.
+
+## [2026-12-30] Entrada #214
+- Pedido: limpiar/organizar carpetas irrelevantes y unificar lo duplicado en proyecto, GitHub y local.
+- Hecho: `wallpeipers` y `wallpeipers-tui` unificados en un solo ejecutable `wallpeipers` (Python); borrado `~/.local/bin/wallpeipers-tui`; eliminada carpeta vacía `~/Documentos/Wallp`; originales movidos a `~/Imágenes/Wallpeipers/originales/` (raíz solo con fondos de colecciones); README menciona `originales/`; probado atajo y TUI. Commit y push.

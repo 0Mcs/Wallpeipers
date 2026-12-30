@@ -19,7 +19,7 @@ Pulsa **`k`** dentro de la interfaz para ver los controles.
 
 ## Fondos y colecciones
 
-Los fondos viven en `~/Pictures/Wallpeipers` (1920x1080 en 16:9 para máxima calidad). Las colecciones se definen en `~/.config/Wallpeipers/collections.conf`, una por línea:
+Los fondos viven en `~/Pictures/Wallpeipers` (1920x1080 en 16:9 para máxima calidad); los originales sin procesar quedan en `originales/`. Las colecciones se definen en `~/.config/Wallpeipers/collections.conf`, una por línea:
 
 ```
 todo=*16x9-1920x1080.png wallhaven-*.png

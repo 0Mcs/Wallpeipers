@@ -6,7 +6,6 @@ BIN="$HOME/.local/bin"
 CFG="${WALLPEIPERS_CONFIG_DIR:-$HOME/.config/Wallpeipers}"
 mkdir -p "$BIN" "$CFG" "$HOME/Pictures/Wallpeipers"
 install -m 755 "$SRC/wallpeipers" "$BIN/wallpeipers"
-install -m 755 "$SRC/wallpeipers-tui" "$BIN/wallpeipers-tui"
 if [ ! -f "$CFG/collections.conf" ]; then
   cat > "$CFG/collections.conf" <<'EOC'
 # nombre=patrones (glob dentro de ~/Pictures/Wallpeipers)
