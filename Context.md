@@ -7,9 +7,9 @@
 - Config/estado: `~/.config/Wallpeipers/collections.conf` (`todo=*16x9-1920x1080.png wallhaven-*.png`, `anime=monika-dragon* subaru-bench* miku-classroom* robot-girl*`, `irl=forest-waterfall* wallhaven-*`), `active` y `current`.
 - Fondos procesados 1920x1080 en `~/Imágenes/Wallp/` (symlink `~/Pictures`): `monika-dragon`, `subaru-bench`, `miku-classroom`, `robot-girl`, `forest-waterfall` (`*-16x9-1920x1080.png`) + anterior `wallhaven-6l5olw.png`. Originales Konachan intactos en la misma carpeta.
 - CLI: `wallpeipers toggle|prev [col]`, `use <col>`, `collections`, `list [col]`, `current`, `set <archivo>`, `add <col> <archivo>...`, `menu|tui`.
-- TUI (`wallpeipers menu`): `fzf` (borde redondeado, Tokyo Night, `--with-nth=1 --delimiter=$'\t'`) + `chafa --colors full` de preview directo (~67 ms); acciones Siguiente/Anterior/Colección + lista con ✓ actual; Enter aplica/ejecuta, Ctrl-T siguiente, Ctrl-Y anterior, Ctrl-O cambia colección activa, Esc sale. Ventana alacritty flotante centrada 1100x680 (`--title Wallpeipers`, regla `for_window [title="^Wallpeipers$"]`).
+- TUI (`wallpeipers menu`, archivo `wallpeipers-tui` en Python stdlib + `chafa --colors full`): pantalla alternativa transparente (se ve el fondo atenuado por la opacidad de alacritty/picom) con paleta Tokyo Night igual a Monochrome; panel centrado compacto: cabecera `Wallpeipers · <colección>` + contador, lista izquierda (Siguiente, Anterior, Colección: X ›, fondos con `●` actual) y derecha preview chafa (o bloque Colección/Fondos/Actual en acciones). Teclas: ↑/↓ mover, Enter aplicar, t siguiente, y anterior, o colecciones, k controles, q/Esc salir. **Los controles NO se muestran en el menú**: al pulsar `k` aparece la pantalla Controles centrada (grupo morado, tecla azul, descripción gris, sentence case). Ventana alacritty flotante centrada 1100x680 título `Wallpeipers`.
 - Atajos i3 (`~/.config/i3/config`): `$mod+Shift+w` toggle (`wallpeipers toggle`), `$mod+Shift+b` abre TUI; sticky movido a `$mod+Shift+t`. Backups: `config.bak.20261229-wallpaper`, `config.bak.20261230-wallpeipers`. Autostart apunta a `monika-dragon-16x9-1920x1080.png`. `i3 -C` OK.
-- Trampas: `fzf --with-nth=1` necesita `--delimiter=$'\t'`; placeholders `{2}` no sirven con `--with-nth` (se usa `_preview_line {}`); tras `i3-msg reload` el primer `xdotool` puede perderse; el entorno X actual es `DISPLAY=:0`, `XAUTHORITY=/home/u01ar/.Xauthority`.
+- Trampas: el entorno X actual es `DISPLAY=:0`, `XAUTHORITY=/home/u01ar/.Xauthority`; `xdotool key --window` no llega al terminal en modo raw (usar ventana enfocada); captura con `import -window` sale con fondo negro (transparencia fuera de picom).
 - Gestores revisados: feh (ya instalado) el más liviano; `xwallpaper` 48,6 KiB (por salida RandR), `hsetroot` 36 KiB; nitrogen/waypaper/azote/variety más pesados; Wayland-only descartados.
 
 ## Bitácora
@@ -28,3 +28,7 @@
 
 ## [2026-12-30] Entrada #211
 - Renombrado todo a **Wallpeipers**: carpeta `~/Documentos/Opencode/Wallpeipers`, repo GitHub `0Mcs/Wallpeipers`, comando `wallpeipers` (+ symlinks `wallp`/`wallpaper-toggle`), config `~/.config/wallpeipers`, i3 y README; sesión movida a este proyecto.
+
+## [2026-12-30] Entrada #212
+- Pedido: README compacto en sentence case con carpetas `Wallpeipers`; TUI sin controles visibles (pantalla de controles con `k` al estilo Monochrome), estética Monochrome (fondo transparente, Tokyo Night, compacta) y sin título grande.
+- Hecho: `wallpeipers-tui` en Python stdlib + chafa (reemplaza fzf); `~/.config/Wallpeipers` (mayúscula); README reescrito; controles ocultos hasta `k` con formato grupo/tecla/descripción sentence case; selector de colecciones; probado en vivo con capturas (main, controles, preview, colecciones). Commit pusheado.
