@@ -1,6 +1,6 @@
 # Wallpeipers
 
-Gestor minimalista de fondos de pantalla para X11/i3 sobre `feh`, con colecciones y una interfaz TUI monocromática centrada (Python stdlib + `chafa`). Sin daemons, sin RAM en reposo y sin dependencias pesadas.
+Gestor minimalista de fondos de pantalla para X11/i3 sobre `feh`, con colecciones y una interfaz TUI monocromática centrada (Python stdlib + `chafa`). Pesa ~22 KB. Sin daemons, sin RAM en reposo y sin dependencias pesadas.
 
 ## Instalación
 
