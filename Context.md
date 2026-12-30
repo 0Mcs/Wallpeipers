@@ -3,8 +3,8 @@
 ## Estado actual
 
 - **Wallpeipers** (antes `wallp`): gestor ultra liviano de fondos para X11/i3 sobre `feh`; repo público **https://github.com/0Mcs/Wallpeipers** (cuenta `0Mcs`). Script bash `wallpeipers` (~10 KB, 0 daemons, 0 RAM en reposo).
-- Archivos: `wallpeipers` (CLI + TUI), `install.sh` (instala en `~/.local/bin/wallpeipers` + symlinks `wallp` y `wallpaper-toggle`; crea `~/.config/wallpeipers/collections.conf` si falta), `README.md`.
-- Config/estado: `~/.config/wallpeipers/collections.conf` (`todo=*16x9-1920x1080.png wallhaven-*.png`, `anime=monika-dragon* subaru-bench* miku-classroom* robot-girl*`, `irl=forest-waterfall* wallhaven-*`), `active` y `current`.
+- Archivos: `wallpeipers` (CLI bash; `menu` delega a `wallpeipers-tui`), `wallpeipers-tui` (Python stdlib + chafa), `install.sh` (instala ambos en `~/.local/bin` + symlinks `wallp`/`wallpaper-toggle`; crea `~/.config/Wallpeipers/collections.conf`), `README.md` (compacto, sentence case).
+- Config/estado: `~/.config/Wallpeipers/collections.conf` (`todo=*16x9-1920x1080.png wallhaven-*.png`, `anime=monika-dragon* subaru-bench* miku-classroom* robot-girl*`, `irl=forest-waterfall* wallhaven-*`), `active` y `current`.
 - Fondos procesados 1920x1080 en `~/Imágenes/Wallp/` (symlink `~/Pictures`): `monika-dragon`, `subaru-bench`, `miku-classroom`, `robot-girl`, `forest-waterfall` (`*-16x9-1920x1080.png`) + anterior `wallhaven-6l5olw.png`. Originales Konachan intactos en la misma carpeta.
 - CLI: `wallpeipers toggle|prev [col]`, `use <col>`, `collections`, `list [col]`, `current`, `set <archivo>`, `add <col> <archivo>...`, `menu|tui`.
 - TUI (`wallpeipers menu`): `fzf` (borde redondeado, Tokyo Night, `--with-nth=1 --delimiter=$'\t'`) + `chafa --colors full` de preview directo (~67 ms); acciones Siguiente/Anterior/Colección + lista con ✓ actual; Enter aplica/ejecuta, Ctrl-T siguiente, Ctrl-Y anterior, Ctrl-O cambia colección activa, Esc sale. Ventana alacritty flotante centrada 1100x680 (`--title Wallpeipers`, regla `for_window [title="^Wallpeipers$"]`).

@@ -1,15 +1,15 @@
 # Wallpeipers
 
-Colecciones de fondos de pantalla sobre [feh](https://feh.finalrewind.org/) para X11/i3. Ultra liviano: es un script bash (~100 líneas, 0 daemons, 0 RAM en reposo) que llama a `feh --bg-fill`.
+Gestor ultra liviano de fondos de pantalla para X11/i3 sobre `feh`, con colecciones y una interfaz TUI compacta (Python stdlib + `chafa`). Sin daemons, sin RAM en reposo y sin dependencias pesadas.
 
-## Instalar
+## Instalación
 
 ```bash
-git clone https://github.com/0Mcs/Wallpeipers.git ~/.local/share/wallpeipers
-~/.local/share/wallpeipers/install.sh
+git clone https://github.com/0Mcs/Wallpeipers.git ~/.local/share/Wallpeipers
+~/.local/share/Wallpeipers/install.sh
 ```
 
-Requisitos: `feh`; para el menú TUI: `fzf` y `chafa` (ya usados por GopherTube). Nada de daemons ni dependencias pesadas.
+Requiere `feh` y `chafa`. Instala `~/.local/bin/wallpeipers`, `wallpeipers-tui` y los symlinks `wallp` y `wallpaper-toggle`.
 
 Atajos recomendados en `~/.config/i3/config`:
 
@@ -19,37 +19,27 @@ bindsym $mod+Shift+b exec --no-startup-id alacritty --title Wallpeipers -e ~/.lo
 for_window [title="^Wallpeipers$"] floating enable, resize set 1100 680, move position center
 ```
 
-## Uso
+## Interfaz
 
-### Menú TUI (`wallpeipers menu`)
+Se abre con `wallpeipers menu` o con **Super+Shift+B** (ventana flotante centrada). Muestra la colección activa, la lista de fondos, el actual marcado con `●` y una vista previa en `chafa`. Navega con flechas, aplica con `Enter` y pulsa **`k`** para ver los controles.
 
-Ventana flotante centrada con `fzf` + vista previa de la imagen con `chafa` (TrueColor). Muestra colección activa, fondo actual y lista con ✓ en el que está puesto. Teclas:
-
-- `Enter`: aplicar el fondo seleccionado / ejecutar Siguiente, Anterior o Colección
-- `Ctrl-T`: siguiente en la colección activa
-- `Ctrl-Y`: anterior
-- `Ctrl-O`: cambiar colección activa (vuelve al menú)
-- `Esc`: salir
-
-Solo usa `fzf` y `chafa` ya instalados; el script no agrega dependencias ni procesos en reposo.
-
-### CLI
+## Comandos
 
 ```bash
-wallpeipers toggle            # siguiente fondo de la colección activa (default: todo)
-wallpeipers prev              # anterior
-wallpeipers toggle anime      # siguiente dentro de "anime" sin cambiar la activa
-wallpeipers use anime         # deja "anime" como colección activa (la que usa Super+Shift+W)
-wallpeipers collections       # lista colecciones y cuántos fondos tiene cada una
-wallpeipers list [col]        # lista fondos (marca el actual con >)
-wallpeipers current           # fondo actual
-wallpeipers set archivo.png   # poner un archivo exacto
-wallpeipers add irl foto.png  # agregar un archivo a una colección
+wallpeipers toggle [col]   # siguiente fondo de la colección activa
+wallpeipers prev [col]     # fondo anterior
+wallpeipers use <col>      # elige la colección activa
+wallpeipers collections    # lista colecciones y cuántos fondos tienen
+wallpeipers list [col]     # lista fondos (marca el actual con >)
+wallpeipers current        # fondo actual
+wallpeipers set archivo    # aplica un archivo exacto
+wallpeipers add <col> ...  # agrega archivos a una colección
+wallpeipers menu           # abre la interfaz
 ```
 
 ## Colecciones
 
-Archivo `~/.config/wallpeipers/collections.conf`, una línea por colección:
+Se editan en `~/.config/Wallpeipers/collections.conf`, una por línea:
 
 ```
 todo=*16x9-1920x1080.png wallhaven-*.png
@@ -57,11 +47,10 @@ anime=monika-dragon* subaru-bench* miku-classroom* robot-girl*
 irl=forest-waterfall* wallhaven-*
 ```
 
-Los patrones son globs (relativos a las carpetas de `WALLP_DIRS`, por defecto `~/Pictures/Wallp`). Al agregar archivos nuevos que coincidan con un patrón aparecen solos en la colección.
+Los patrones son globs dentro de `~/Pictures/Wallp` (`WALLP_DIRS` para cambiarla). Los fondos nuevos que coincidan aparecen solos.
 
-## Cómo funciona (feh)
+## Cómo funciona
 
-- `feh --bg-fill archivo` escala y recorta para llenar la pantalla (1920x1080) y **escribe `~/.fehbg`** con el último comando; `screenctl`/autostart pueden re-aplicarlo con `sh ~/.fehbg`.
-- Modos: `--bg-fill` (llenar recortando), `--bg-max` (caber con bordes), `--bg-scale` (estirar), `--bg-center`, `--bg-tile`.
-- feh **no tiene base de datos** de fondos ni colecciones: cada archivo se pasa explícitamente. Por eso las colecciones y el estado viven en este script (`~/.config/wallpeipers/current`, `active`).
-- Para calidad exacta en pantalla 1920x1080 conviene que el archivo ya esté a 1920x1080 (PNG); feh no reescala si coincide, se ve 1:1 sin pérdida. Si un fondo original tiene otra resolución/barras negras, primero se procesa (recorte a 16:9 + Lanczos, o Upscayl si es menor a 1080p) y el resultado se guarda como `*-16x9-1920x1080.png`.
+- `feh --bg-fill archivo` llena la pantalla y guarda `~/.fehbg` para que `screenctl` pueda reaplicarlo.
+- feh no guarda colecciones; el estado vive en `~/.config/Wallpeipers/` (`active`, `current`).
+- Para calidad perfecta en 1920x1080 los fondos deben estar ya a 1920x1080; si un original trae otra resolución o barras negras, se procesa antes (recorte 16:9 + Lanczos, o Upscayl si es menor a 1080p).
