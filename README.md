@@ -36,7 +36,7 @@ wallp add irl foto.png  # agregar un archivo a una colección
 Archivo `~/.config/wallp/collections.conf`, una línea por colección:
 
 ```
-todo=*.png
+todo=*16x9-1920x1080.png wallhaven-*.png
 anime=monika-dragon* subaru-bench* miku-classroom* robot-girl*
 irl=forest-waterfall* wallhaven-*
 ```

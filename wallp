@@ -12,7 +12,7 @@ mkdir -p "$CFG"
 if [ ! -f "$CONF" ]; then
   cat > "$CONF" <<'EOF'
 # nombre=patrones (glob dentro de las carpetas de fondos)
-todo=*.png
+todo=*16x9-1920x1080.png wallhaven-*.png
 anime=monika-dragon* subaru-bench* miku-classroom* robot-girl*
 irl=forest-waterfall* wallhaven-*
 EOF

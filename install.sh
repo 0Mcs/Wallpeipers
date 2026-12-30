@@ -10,7 +10,7 @@ ln -sf "$BIN/wallp" "$BIN/wallpaper-toggle"
 if [ ! -f "$CFG/collections.conf" ]; then
   cat > "$CFG/collections.conf" <<'EOF'
 # nombre=patrones (glob dentro de ~/Pictures/Wallp)
-todo=*.png
+todo=*16x9-1920x1080.png wallhaven-*.png
 anime=monika-dragon* subaru-bench* miku-classroom* robot-girl*
 irl=forest-waterfall* wallhaven-*
 EOF
