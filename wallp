@@ -1,0 +1,138 @@
+#!/bin/bash
+# wallp — colecciones de fondos sobre feh (liviano, sin daemon)
+# Config: ~/.config/wallp/collections.conf   (lineas: nombre=patron1 patron2 ...)
+# Estado: ~/.config/wallp/active (coleccion activa) y ~/.config/wallp/current (ruta actual)
+set -u
+CFG="${WALLP_CONFIG_DIR:-$HOME/.config/wallp}"
+DIRS_STR="${WALLP_DIRS:-$HOME/Pictures/Wallp}"
+read -r -a DIRS <<< "$DIRS_STR"
+CONF="$CFG/collections.conf"
+
+mkdir -p "$CFG"
+if [ ! -f "$CONF" ]; then
+  cat > "$CONF" <<'EOF'
+# nombre=patrones (glob dentro de las carpetas de fondos)
+todo=*.png
+anime=monika-dragon* subaru-bench* miku-classroom* robot-girl*
+irl=forest-waterfall* wallhaven-*
+EOF
+fi
+
+# Lista de archivos (rutas completas) de una coleccion, en orden alfabetico
+list_col() {
+  local col="$1" line pat found any
+  line=$(grep -E "^${col}=" "$CONF" 2>/dev/null | head -1)
+  if [ -z "$line" ]; then
+    # coleccion no definida: si es una carpeta/archivo se usa tal cual
+    return 1
+  fi
+  local pats=()
+  read -r -a pats <<< "${line#*=}"
+  local d p f
+  for p in "${pats[@]}"; do
+    for d in "${DIRS[@]}"; do
+      for f in "$d"/$p; do
+        [ -f "$f" ] && printf '%s\n' "$f"
+      done
+    done
+  done | awk '!seen[$0]++' | sort
+}
+
+cols() { sed -n 's/^\([a-zA-Z0-9_-]*\)=.*/\1/p' "$CONF"; }
+
+active_col() {
+  local c
+  c=$(cat "$CFG/active" 2>/dev/null)
+  [ -n "$c" ] && grep -qE "^${c}=" "$CONF" || c=todo
+  printf '%s\n' "$c"
+}
+
+set_wall() {
+  local f="$1"
+  [ -f "$f" ] || { echo "No existe: $f" >&2; exit 1; }
+  feh --bg-fill "$f" || exit 1
+  printf '%s\n' "$f" > "$CFG/current"
+}
+
+current() {
+  if [ -f "$CFG/current" ]; then cat "$CFG/current"; return; fi
+  sed -n "s/.*'\(.*\.png\)'.*/\1/p" "$HOME/.fehbg" 2>/dev/null | head -1
+}
+
+cmd="${1:-toggle}"
+case "$cmd" in
+  collections|cols)
+    active="$(active_col)"
+    while IFS= read -r c; do
+      n=$(list_col "$c" | wc -l)
+      [ "$c" = "$active" ] && printf '* %-14s (%s)\n' "$c" "$n" || printf '  %-14s (%s)\n' "$c" "$n"
+    done < <(cols)
+    ;;
+  list)
+    col="${2:-$(active_col)}"
+    i=1
+    cur="$(current)"
+    while IFS= read -r f; do
+      [ "$f" = "$cur" ] && printf '> %2d  %s\n' "$i" "$(basename "$f")" || printf '  %2d  %s\n' "$i" "$(basename "$f")"
+      i=$((i+1))
+    done < <(list_col "$col")
+    ;;
+  use|coleccion|collection)
+    col="${2:-}"
+    grep -qE "^${col}=" "$CONF" || { echo "Coleccion desconocida: $col (ver: wallp collections)" >&2; exit 2; }
+    printf '%s\n' "$col" > "$CFG/active"
+    echo "Coleccion activa: $col"
+    ;;
+  current)
+    current
+    ;;
+  set)
+    [ $# -ge 2 ] || { echo "Uso: wallp set <archivo>" >&2; exit 2; }
+    f="$2"; [ -f "$f" ] || f="$HOME/Pictures/Wallp/$f"
+    set_wall "$f"
+    ;;
+  next|toggle|prev)
+    col="${2:-$(active_col)}"
+    mapfile -t files < <(list_col "$col")
+    [ "${#files[@]}" -gt 0 ] || { echo "Coleccion vacia: $col" >&2; exit 1; }
+    cur="$(current)"
+    idx=-1
+    for i in "${!files[@]}"; do [ "${files[$i]}" = "$cur" ] && idx=$i; done
+    if [ "$cmd" = prev ]; then
+      [ "$idx" -lt 0 ] && idx=0
+      target="${files[$(( (idx - 1 + ${#files[@]}) % ${#files[@]} ))]}"
+    else
+      target="${files[$(( (idx + 1) % ${#files[@]} ))]}"
+    fi
+    set_wall "$target"
+    printf '%s: %s\n' "$col" "$(basename "$target")"
+    ;;
+  add)
+    [ $# -ge 3 ] || { echo "Uso: wallp add <coleccion> <archivo>..." >&2; exit 2; }
+    col="$2"; shift 2
+    for f in "$@"; do
+      b=$(basename "$f")
+      if grep -qE "^${col}=" "$CONF"; then
+        sed -i "s|^${col}=.*|& ${b}|" "$CONF"
+      else
+        printf '%s=%s\n' "$col" "$b" >> "$CONF"
+      fi
+    done
+    ;;
+  -h|--help|help)
+    cat <<'EOF'
+Uso: wallp <comando> [coleccion]
+  toggle [col] | next [col] | prev [col]   Cambia al siguiente/anterior (coleccion activa si se omite)
+  use <col>                                Elige la coleccion activa (para la tecla Super+Shift+W)
+  collections                              Lista colecciones y cantidad de fondos
+  list [col]                               Lista fondos de la coleccion (marca el actual con >)
+  current                                  Muestra el fondo actual
+  set <archivo>                            Pone un archivo exacto
+  add <col> <archivo>...                   Agrega archivo(s) a una coleccion
+Config: ~/.config/wallp/collections.conf (lineas: nombre=patron1 patron2 ...)
+EOF
+    ;;
+  *)
+    echo "Comando desconocido: $cmd (usa: wallp help)" >&2; exit 2
+    ;;
+esac
